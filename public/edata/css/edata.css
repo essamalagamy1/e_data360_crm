@@ -390,15 +390,165 @@ a.ed-figure:hover { background: var(--surface-2); }
 .ed-due.is-late { color: var(--bad); }
 
 /* Project cards */
-.ed-pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.ed-pcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: border-color .14s, box-shadow .14s; }
-.ed-pcard:hover { border-color: var(--line-strong); box-shadow: 0 8px 22px rgba(0, 45, 89, .08); }
-.ed-pcard.is-delayed { border-inline-start: 3px solid var(--bad); }
-.ed-pcard__top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
-.ed-pcard__name { font-weight: 700; font-size: 15px; line-height: 1.35; }
+.ed-pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; perspective: 1200px; }
+
+/* Project cards as small glass tanks: a tinted liquid rises to the project's progress
+   with slow waves and a few bubbles; the glass tilts and catches the light under the
+   pointer. Finished projects shimmer once full. */
+.ed-pstage { position: relative; }
+.ed-pcard { --tone: var(--neutral); --tone-bg: var(--neutral-bg); --rx: 0deg; --ry: 0deg; --tilt: 0deg; --mx: 50%; --my: 0%;
+    position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px 14px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; isolation: isolate;
+    transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
+    transition: transform .35s var(--ease), box-shadow .3s var(--ease), border-color .3s;
+    opacity: 0; translate: 0 14px; }
+.ed-pcard.is-in { opacity: 1; translate: 0 0; transition: transform .35s var(--ease), box-shadow .3s var(--ease), border-color .3s, opacity .5s var(--ease) calc(var(--i, 0) * 45ms), translate .6s var(--ease) calc(var(--i, 0) * 45ms); }
+.ed-pcard[data-tone="good"] { --tone: var(--leaf); --tone-bg: var(--good-bg); }
+.ed-pcard[data-tone="bad"] { --tone: var(--bad); --tone-bg: var(--bad-bg); }
+.ed-pcard[data-tone="warn"] { --tone: #D99A00; --tone-bg: var(--warn-bg); }
+.ed-pcard[data-tone="info"] { --tone: var(--info); --tone-bg: var(--info-bg); }
+.ed-pcard[data-tone="primary"] { --tone: var(--cyan); --tone-bg: var(--primary-bg); }
+.ed-pcard[data-tone="muted"] { --tone: var(--muted); --tone-bg: var(--muted-bg); }
+.ed-pcard:hover { border-color: var(--line-strong); box-shadow: 0 22px 40px -18px rgba(0, 45, 89, .32); }
+.ed-pcard.is-picked { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal); }
+
+/* The liquid */
+.ed-tank { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ed-tank__fill { position: absolute; inset-inline: -2px; bottom: 0; height: 0; background: color-mix(in srgb, var(--tone) 13%, var(--surface)); transition: height 1.6s cubic-bezier(.3, 1.4, .5, 1); }
+.ed-pcard.is-in .ed-tank__fill { height: calc(var(--p) * 1%); transition-delay: calc(var(--i, 0) * 45ms + .15s); }
+.ed-tank__wave { position: absolute; bottom: calc(100% - 2px); left: 0; width: 200%; height: 12px; }
+.ed-tank__wave path { fill: color-mix(in srgb, var(--tone) 13%, var(--surface)); }
+.ed-tank__wave.is-back path { fill: color-mix(in srgb, var(--tone) 7%, var(--surface)); }
+.ed-tank__wave { animation: edWave 6s linear infinite; }
+.ed-tank__wave.is-back { animation-duration: 9s; animation-direction: reverse; height: 14px; }
+.ed-pcard:hover .ed-tank__wave { animation-duration: 2.6s; }
+.ed-pcard:hover .ed-tank__wave.is-back { animation-duration: 3.8s; }
+@keyframes edWave { from { translate: 0 0; } to { translate: -50% 0; } }
+.ed-pcard[style*="--p:0;"] .ed-tank__wave { display: none; }
+/* Bubbles rise inside the liquid only */
+.ed-tank i { position: absolute; bottom: 4px; left: var(--x); width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, transparent); opacity: 0; }
+.ed-pcard.is-in .ed-tank i { animation: edBubble 4.8s ease-in infinite; animation-delay: calc(var(--d) + 1.4s); }
+.ed-pcard[style*="--p:0;"] .ed-tank i { display: none; }
+@keyframes edBubble { 0% { opacity: 0; translate: 0 0; scale: .6; } 15% { opacity: .9; } 70% { opacity: .7; } 100% { opacity: 0; translate: 6px calc(var(--p) * -1.9px); scale: 1.15; } }
+/* A finished project is a full, shimmering tank */
+.ed-pcard.is-full .ed-tank__fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%); background-size: 250% 100%; animation: edShine 3.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 45ms + 1.8s); }
+@keyframes edShine { 0% { background-position: 150% 0; } 55%, 100% { background-position: -100% 0; } }
+/* The glass catches the light where the pointer is */
+.ed-pcard__glare { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: radial-gradient(260px circle at var(--mx) var(--my), rgba(255, 255, 255, .55), transparent 60%); opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light; }
+.ed-pcard:hover .ed-pcard__glare { opacity: 1; }
+.ed-pcard::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--tone); opacity: .85; }
+
+.ed-pcard__top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding-inline-end: 28px; }
+.ed-pcard__name { font-weight: 800; font-size: 15.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ed-pcard__name:hover { color: var(--teal); }
-.ed-pcard__client { font-size: 13px; color: var(--text-3); display: block; margin-top: 1px; }
-.ed-pcard__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.ed-pcard__client { font-size: 12.5px; color: var(--text-3); display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.ed-pcard__mid { display: flex; align-items: center; gap: 16px; }
+.ed-pcount { flex: none; min-width: 74px; display: grid; justify-items: center; line-height: 1; }
+.ed-pcount b { direction: ltr; display: flex; align-items: baseline; font-size: 34px; font-weight: 800; letter-spacing: -.02em; color: var(--tone); }
+.ed-pcount b small { font-size: 15px; font-weight: 700; margin-inline-start: 2px; opacity: .8; }
+.ed-pcount > span { font-size: 11px; color: var(--text-3); margin-top: 5px; }
+.ed-pcard[data-tone="neutral"] .ed-pcount b, .ed-pcard[data-tone="muted"] .ed-pcount b { color: var(--navy); }
+.ed-pcard__facts { display: grid; gap: 5px; font-size: 12.5px; color: var(--text-2); min-width: 0; padding-inline-start: 16px; border-inline-start: 1px dashed var(--line-strong); }
+.ed-pcard__facts > span { display: inline-flex; align-items: center; gap: 5px; }
+.ed-pcard__facts i { font-size: 15px; color: var(--text-3); }
+.ed-pcard__facts .tone-text-bad i, .ed-pcard__facts .is-late i { color: inherit; }
+.ed-pcard__facts b { color: var(--text); font-weight: 700; }
+.ed-pcard__facts .tone-text-bad b, .ed-pcard__facts .is-late b { color: inherit; }
+
+.ed-pcard__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--tone) 25%, var(--line)); }
+.ed-pcard__open { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .7); color: var(--teal); transition: background .2s, color .2s, transform .25s var(--ease); }
+[dir="ltr"] .ed-pcard__open i { transform: scaleX(-1); }
+.ed-pcard:hover .ed-pcard__open { background: var(--navy); color: var(--lime); transform: rotate(-8deg) scale(1.08); }
+
+/* Little scenes on the cards: a handshake over finished work, someone at their desk on live work */
+.ed-pfig { flex: none; width: 84px; height: 66px; margin-inline-start: auto; overflow: visible; }
+.ed-pfig .skin { fill: #E9B98F; }
+.ed-pfig .eye { fill: #1E2B36; }
+.ed-pfig .hair { fill: #2A2320; }
+.ed-pfig .robe-a { fill: #2F6F93; }
+.ed-pfig .arm-a { fill: none; stroke: #2F6F93; stroke-width: 4; stroke-linecap: round; }
+.ed-pfig__shadow { fill: rgba(0, 45, 89, .10); }
+.ed-pfig > g, .ed-pfig > path, .ed-pfig > rect { transform-box: fill-box; }
+
+/* Handshake: hands pump, the two lean in, a sparkle pops above */
+.ed-pfig .suit-a { fill: #1F3B57; }
+.ed-pfig .pants { fill: #142B42; }
+.ed-pfig .shirt { fill: #FFFFFF; }
+.ed-pfig .tie { fill: var(--leaf); }
+.ed-pfig .thobe { fill: #FFFFFF; stroke: #C9D3DC; stroke-width: .8; }
+.ed-pfig .thobe-line { stroke: #C9D3DC; stroke-width: .8; }
+.ed-pfig .shemagh { fill: #D3263A; }
+.ed-pfig .shemagh-check { stroke: rgba(255, 255, 255, .75); stroke-width: .6; fill: none; }
+.ed-pfig .agal { fill: none; stroke: #1B1B1B; stroke-width: 1.5; }
+.ed-pfig .beard { fill: #2A2320; }
+.ed-pfig .arm-suit { fill: none; stroke: #1F3B57; stroke-width: 4; stroke-linecap: round; }
+.ed-pfig .arm-thobe-o { fill: none; stroke: #C9D3DC; stroke-width: 5; stroke-linecap: round; }
+.ed-pfig .arm-thobe { fill: none; stroke: #FFFFFF; stroke-width: 3.4; stroke-linecap: round; }
+/* Three people facing you on a finished project, all waving goodbye */
+.ed-pfig .smile { fill: none; stroke: #7A3E2A; stroke-width: .8; stroke-linecap: round; }
+.ed-pfig .abaya { fill: #1F3B57; }
+.ed-pfig .hijab { fill: #2C8C8A; }
+.ed-pfig .arm-abaya { fill: none; stroke: #1F3B57; stroke-width: 3.6; stroke-linecap: round; }
+.ed-pfig__p1, .ed-pfig__p2, .ed-pfig__p3 { transform-origin: 50% 100%; animation: edSway 2.4s ease-in-out infinite; }
+.ed-pfig__p2 { animation-delay: -.8s; }
+.ed-pfig__p3 { animation-delay: -1.6s; }
+.ed-pfig__wave { transform-box: fill-box; transform-origin: 0% 100%; animation: edWaveHand .5s ease-in-out infinite alternate; }
+.ed-pfig__wave.is-mirror { transform-origin: 100% 100%; animation-name: edWaveHandM; animation-delay: -.25s; }
+.ed-pfig__wave.is-late-start { animation-delay: -.4s; }
+@keyframes edSway { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.2px; } }
+@keyframes edWaveHand { from { rotate: -14deg; } to { rotate: 14deg; } }
+@keyframes edWaveHandM { from { rotate: 14deg; } to { rotate: -14deg; } }
+.ed-pfig__spark path { fill: var(--lime); stroke: var(--leaf); stroke-width: .5; transform-box: fill-box; transform-origin: center; animation: edTwinkle 1.8s ease-in-out infinite; }
+.ed-pfig__spark .s2 { fill: var(--aqua); stroke: none; animation-delay: .6s; }
+.ed-pfig__spark .s3 { fill: var(--cyan); stroke: none; animation-delay: 1.2s; }
+@keyframes edTwinkle { 0%, 100% { scale: .3; opacity: 0; } 40%, 60% { scale: 1; opacity: 1; } }
+
+/* At the desk: typing arm, head nods, bars on the laptop rise and fall, the tea steams */
+.ed-pfig .chair { fill: #A9BCCB; }
+.ed-pfig .leg { fill: none; stroke: #24587A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.ed-pfig .desk { fill: #B98A5E; }
+.ed-pfig .laptop { fill: var(--navy); }
+.ed-pfig .laptop-base { fill: #B8C6D2; }
+.ed-pfig .cup { fill: #FFFFFF; stroke: #A9BCCB; stroke-width: .8; }
+.ed-pfig__body { transform-origin: 30% 100%; animation: edNod 2.4s ease-in-out infinite; }
+.ed-pfig__arm { transform-box: fill-box; transform-origin: 0% 0%; animation: edType .32s ease-in-out infinite alternate; }
+.ed-pfig__bars rect { fill: var(--lime); transform-box: fill-box; transform-origin: 50% 100%; animation: edBars 1.4s ease-in-out infinite; }
+.ed-pfig__bars .b2 { fill: var(--aqua); animation-delay: .25s; }
+.ed-pfig__bars .b3 { fill: var(--cyan); animation-delay: .5s; }
+.ed-pfig__steam { fill: none; stroke: #A9BCCB; stroke-width: 1.1; stroke-linecap: round; animation: edSteam 2.2s ease-in-out infinite; }
+.ed-pfig__drop { fill: #5BC0EB; opacity: 0; }
+.ed-pfig--work.is-late .ed-pfig__drop { animation: edDrop 1.6s ease-in infinite; }
+.ed-pfig--work.is-late .ed-pfig__arm { animation-duration: .18s; }
+@keyframes edNod { 0%, 100% { rotate: 0deg; } 50% { rotate: 2deg; } }
+@keyframes edType { from { rotate: 0deg; } to { rotate: 4deg; } }
+@keyframes edBars { 0%, 100% { scale: 1 .35; } 50% { scale: 1 1; } }
+@keyframes edSteam { 0% { opacity: 0; translate: 0 2px; } 40% { opacity: .9; } 100% { opacity: 0; translate: 0 -4px; } }
+@keyframes edDrop { 0% { opacity: 0; translate: 0 0; } 20% { opacity: 1; } 100% { opacity: 0; translate: 0 7px; } }
+@media (max-width: 380px) { .ed-pfig { width: 66px; height: 52px; } }
+@media (prefers-reduced-motion: reduce) { .ed-pfig *, .ed-pfig { animation: none !important; } }
+
+/* Picking several projects at once */
+.ed-pick { position: absolute; top: 14px; inset-inline-end: 12px; z-index: 2; cursor: pointer; }
+.ed-pick--inline { position: relative; top: auto; inset-inline-end: auto; display: inline-flex; vertical-align: middle; }
+.ed-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ed-pick span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line-strong); background: var(--surface); color: #fff; font-size: 14px; font-weight: 800; line-height: 1; transition: background .15s, border-color .15s; }
+.ed-pick input:checked + span::after { content: "\2713"; }
+.ed-pick input:indeterminate + span::after { content: "\2013"; }
+.ed-pick input:checked + span, .ed-pick input:indeterminate + span { background: var(--teal); border-color: var(--teal); }
+.ed-pick input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.ed-table tr.is-picked td { background: var(--primary-bg); }
+.ed-bulk { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--navy); color: #fff; box-shadow: 0 18px 40px -10px rgba(0, 45, 89, .55); animation: edBulkIn .3s var(--ease) both; width: max-content; max-width: calc(100vw - 32px); }
+.ed-bulk__count b { color: var(--lime); font-size: 16px; }
+.ed-bulk__to { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.ed-bulk__count { white-space: nowrap; }
+.ed-bulk .ed-select { height: 34px; min-width: 150px; }
+.ed-bulk .ed-btn--ghost { color: #fff; border-color: rgba(255, 255, 255, .25); background: transparent; }
+@keyframes edBulkIn { from { opacity: 0; transform: translate(-50%, 16px); } }
+@media (prefers-reduced-motion: reduce) {
+    .ed-pcard, .ed-pcard.is-in { opacity: 1; translate: none; transform: none; transition: none; }
+    .ed-tank__fill { height: calc(var(--p) * 1%); transition: none; }
+    .ed-tank__wave, .ed-tank i, .ed-tank__fill::after { animation: none !important; }
+}
+
 
 /* Timeline */
 .ed-gantt { display: grid; gap: 4px; padding: 14px 18px; min-width: 720px; }

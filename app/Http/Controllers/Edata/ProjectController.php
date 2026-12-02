@@ -266,6 +266,34 @@ class ProjectController extends BaseController
         return $this->done('تم تحديث حالة المشروع إلى ' . Labels::project($record->status)[0] . '.');
     }
 
+    /** Sets one status on several projects at once (the ones ticked on the cards or the table). */
+    public function bulkStatus(Request $request)
+    {
+        Access::need($this->me(), 'edit project');
+        $data = $request->validate([
+            'ids' => 'required|array|min:1|max:500',
+            'ids.*' => 'integer',
+            'status' => ['required', Rule::in(array_keys(Labels::PROJECT_STATUSES))],
+        ], ['ids.required' => 'اختر مشروعاً واحداً على الأقل.'], ['ids' => 'المشاريع', 'status' => 'الحالة']);
+
+        $label = Labels::project($data['status'])[0];
+        $changed = 0;
+        foreach (Access::projects($this->me())->whereIn('projects.id', $data['ids'])->get() as $record) {
+            if ($record->status === $data['status']) {
+                continue;
+            }
+            $old = Labels::project($record->status)[0];
+            $record->status = $data['status'];
+            $record->save();
+            Audit::record('status_changed', 'project', $record->id, $record->project_name, ['الحالة' => $old], ['الحالة' => $label]);
+            $changed++;
+        }
+
+        return $this->done($changed
+            ? 'تم تحويل ' . $changed . ' مشروع إلى «' . $label . '».'
+            : 'المشاريع المختارة حالتها «' . $label . '» بالفعل.');
+    }
+
     public function addMember(Request $request, int $project)
     {
         Access::need($this->me(), 'edit project');

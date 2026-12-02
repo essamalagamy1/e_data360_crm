@@ -57,13 +57,14 @@
                 @php
                     $edOwnDays = \App\Support\Edata\AttendanceService::ownDays($employee);
                     $edDays = array_map('intval', (array) old('work_days', $edOwnDays ?? []));
-                    $edType = old('work_type', $edOwnDays ? 'part' : 'full');
+                    $edType = old('work_type', !empty($employee?->edata_auto_present) ? 'auto' : ($edOwnDays ? 'part' : 'full'));
                 @endphp
-                <x-ed.field :label="__('نوع الدوام')" name="work_type" full :hint="__('الدوام الكامل يتبع أيام عمل الشركة. في الدوام الجزئي يُحسب الحضور والغياب في الأيام المختارة فقط.')">
+                <x-ed.field :label="__('نوع الدوام')" name="work_type" full :hint="__('الدوام الكامل يتبع أيام عمل الشركة. في الدوام الجزئي يُحسب الحضور والغياب في الأيام المختارة فقط. في «حضور تلقائي» يُحسب كل يوم عمل حضوراً كاملاً بلا تسجيل، ولا يظهر غياب.')">
                     <div class="ed-worktype">
                         <div class="ed-chips">
                             <label class="ed-chip"><input type="radio" name="work_type" value="full" @checked($edType === 'full')>{{ __('دوام كامل') }}</label>
                             <label class="ed-chip"><input type="radio" name="work_type" value="part" @checked($edType === 'part')>{{ __('دوام جزئي') }}</label>
+                            <label class="ed-chip"><input type="radio" name="work_type" value="auto" @checked($edType === 'auto')>{{ __('حضور تلقائي') }}</label>
                         </div>
                         <div class="ed-worktype__days">
                             <span class="ed-hint">{{ __('أيام الحضور') }}</span>

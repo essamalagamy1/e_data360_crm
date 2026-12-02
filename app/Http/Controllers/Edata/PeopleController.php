@@ -421,7 +421,7 @@ class PeopleController extends BaseController
             'designation_id' => ['nullable', 'integer', Rule::exists('designations', 'id')->where('created_by', $company)],
             'company_doj' => 'nullable|date',
             'employment_status' => ['required', Rule::in(array_keys(Labels::EMPLOYMENT_STATUSES))],
-            'work_type' => ['nullable', Rule::in(['full', 'part'])],
+            'work_type' => ['nullable', Rule::in(['full', 'part', 'auto'])],
             'work_days' => ['nullable', 'array', 'required_if:work_type,part'],
             'work_days.*' => 'integer|between:0,6',
             'allowance' => 'nullable|array',
@@ -521,6 +521,9 @@ class PeopleController extends BaseController
             $days = array_values(array_unique(array_map('intval', $data['work_days'] ?? [])));
             sort($days);
             $employee->edata_work_days = ($data['work_type'] ?? 'full') === 'part' && $days ? implode(',', $days) : null;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('employees', 'edata_auto_present')) {
+                $employee->edata_auto_present = ($data['work_type'] ?? 'full') === 'auto';
+            }
         }
         if (!empty($data['department_id'])) {
             $employee->branch_id = (int) (Department::find($data['department_id'])->branch_id ?? $employee->branch_id);

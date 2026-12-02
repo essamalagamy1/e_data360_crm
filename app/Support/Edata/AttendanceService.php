@@ -539,6 +539,10 @@ class AttendanceService
         if ($date > $today) {
             return array_merge($base, ['status' => 'not_yet']);
         }
+        // Automatic attendance: a work day without a clock-in is a full present day.
+        if (!empty($employee->edata_auto_present) && $decided !== 'absent') {
+            return array_merge($base, ['status' => 'present', 'seconds' => $rules['required_seconds'], 'flags' => ['auto']]);
+        }
         if ($date === $today) {
             $cutoff = Carbon::parse($date . ' ' . $rules['start'], $rules['zone'])->addMinutes($rules['grace']);
             if ($localNow->lessThanOrEqualTo($cutoff) || $localNow->format('H:i') < $rules['end']) {

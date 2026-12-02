@@ -62,34 +62,63 @@
 
         @elseif ($view === 'cards')
             <div class="ed-panel__body">
-                <div class="ed-pcards">
-                    @foreach ($projects as $project)
-                        @php
-                            $s = $stats[$project->id] ?? [];
-                            $late = ProjectStats::isDelayed($project);
-                        @endphp
-                        <article class="ed-pcard {{ $late ? 'is-delayed' : '' }}">
-                            <div class="ed-pcard__top">
-                                <div style="min-width:0">
-                                    <a class="ed-pcard__name" href="{{ route('projects.show', $project->id) }}">{{ $project->project_name }}</a>
-                                    <span class="ed-pcard__client">{{ $project->customer->name ?? __('بدون عميل') }}</span>
+                <div class="ed-pstage" data-pstage>
+                    <div class="ed-pcards">
+                        @foreach ($projects as $project)
+                            @php
+                                $s = $stats[$project->id] ?? [];
+                                $late = ProjectStats::isDelayed($project);
+                                $pair = Labels::project($project->status);
+                                $pct = max(0, min(100, (int) ProjectStats::progress($project, $s)));
+                                $left = ($project->end_date && !$late && in_array($project->status, Labels::PROJECT_OPEN, true)) ? (int) \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($project->end_date), false) : null;
+                            @endphp
+                            <article class="ed-pcard {{ $late ? 'is-delayed' : '' }} {{ $pct >= 100 ? 'is-full' : '' }}" data-tone="{{ $late ? 'bad' : $pair[1] }}" data-tilt style="--p:{{ $pct }};--i:{{ $loop->index }}">
+                                <div class="ed-tank" aria-hidden="true">
+                                    <div class="ed-tank__fill">
+                                        <svg class="ed-tank__wave is-back" viewBox="0 0 240 12" preserveAspectRatio="none"><path d="M0 6 Q30 0 60 6 T120 6 T180 6 T240 6 V12 H0Z" /></svg>
+                                        <svg class="ed-tank__wave" viewBox="0 0 240 12" preserveAspectRatio="none"><path d="M0 6 Q30 12 60 6 T120 6 T180 6 T240 6 V12 H0Z" /></svg>
+                                    </div>
+                                    <i style="--x:18%;--d:0s"></i><i style="--x:52%;--d:1.6s"></i><i style="--x:80%;--d:3.1s"></i>
                                 </div>
-                                <x-ed.badge :pair="Labels::project($project->status)" />
-                            </div>
-                            <x-ed.progress :value="ProjectStats::progress($project, $s)" :late="$late" />
-                            <div class="ed-pcard__foot">
-                                <x-ed.team :users="$project->users" :exclude="$company" />
-                                <span class="ed-due {{ $late ? 'is-late' : '' }}">
-                                    <i class="ti ti-calendar"></i>
-                                    @if ($late) {{ __('متأخر') }} {{ ProjectStats::daysLate($project) }} {{ __('يوم') }} @else {{ Labels::date($project->end_date, 'j M Y') }} @endif
-                                </span>
-                            </div>
-                            <div class="ed-pcard__foot">
-                                <span class="ed-num">{{ $s['done'] ?? 0 }}/{{ $s['total'] ?? 0 }} {{ __('مهمة') }}</span>
-                                @if (($s['overdue'] ?? 0) > 0)<span class="tone-text-bad ed-num">{{ $s['overdue'] }} {{ __('متأخرة') }}</span>@endif
-                            </div>
-                        </article>
-                    @endforeach
+                                <span class="ed-pcard__glare" aria-hidden="true"></span>
+                                @if ($canEdit)
+                                    <label class="ed-pick" title="{{ __('تحديد') }}"><input type="checkbox" name="ids[]" value="{{ $project->id }}" form="edBulk" data-bulk-item aria-label="{{ __('تحديد') }} {{ $project->project_name }}"><span></span></label>
+                                @endif
+                                <div class="ed-pcard__top">
+                                    <div style="min-width:0">
+                                        <a class="ed-pcard__name" href="{{ route('projects.show', $project->id) }}">{{ $project->project_name }}</a>
+                                        <span class="ed-pcard__client"><i class="ti ti-building"></i>{{ $project->customer->name ?? __('بدون عميل') }}</span>
+                                    </div>
+                                    <x-ed.badge :pair="$pair" />
+                                </div>
+                                <div class="ed-pcard__mid">
+                                    <div class="ed-pcount" role="img" aria-label="{{ __('الإنجاز') }} {{ $pct }}%">
+                                        <b class="ed-num"><span data-pct="{{ $pct }}">{{ $pct }}</span><small>%</small></b>
+                                        <span>{{ __('الإنجاز') }}</span>
+                                    </div>
+                                    <div class="ed-pcard__facts">
+                                        <span><i class="ti ti-checklist"></i><b class="ed-num">{{ $s['done'] ?? 0 }}/{{ $s['total'] ?? 0 }}</b> {{ __('مهمة') }}</span>
+                                        @if (($s['overdue'] ?? 0) > 0)<span class="tone-text-bad"><i class="ti ti-alert-triangle"></i><b class="ed-num">{{ $s['overdue'] }}</b> {{ __('متأخرة') }}</span>@endif
+                                        <span class="ed-due {{ $late ? 'is-late' : '' }}">
+                                            <i class="ti ti-calendar"></i>
+                                            @if ($late) {{ __('متأخر') }} <b class="ed-num">{{ ProjectStats::daysLate($project) }}</b> {{ __('يوم') }}
+                                            @elseif ($left !== null && $left >= 0 && $left <= 30) {{ __('باقي') }} <b class="ed-num">{{ $left }}</b> {{ __('يوم') }}
+                                            @else {{ Labels::date($project->end_date, 'j M Y') }} @endif
+                                        </span>
+                                    </div>
+                                    @if ($project->status === 'complete')
+                                        @include('edata.projects._figure', ['kind' => 'done'])
+                                    @elseif (in_array($project->status, ['in_progress', 'planning', 'new'], true))
+                                        @include('edata.projects._figure', ['kind' => 'work', 'late' => $late])
+                                    @endif
+                                </div>
+                                <div class="ed-pcard__foot">
+                                    <x-ed.team :users="$project->users" :exclude="$company" />
+                                    <a class="ed-pcard__open" href="{{ route('projects.show', $project->id) }}" aria-label="{{ __('فتح') }} {{ $project->project_name }}"><i class="ti ti-arrow-up-left"></i></a>
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
                 </div>
             </div>
             <x-ed.pager :items="$paginator" />
@@ -97,7 +126,7 @@
         @elseif ($view === 'table')
             <div class="ed-table-wrap">
                 <table class="ed-table">
-                    <thead><tr><th>{{ __('المشروع') }}</th><th>{{ __('الفريق') }}</th><th>{{ __('المهام') }}</th><th>{{ __('التسليم') }}</th><th>{{ __('الإنجاز') }}</th><th>{{ __('الحالة') }}</th></tr></thead>
+                    <thead><tr>@if ($canEdit)<th class="is-tight"><label class="ed-pick ed-pick--inline" title="{{ __('تحديد الكل') }}"><input type="checkbox" data-bulk-all aria-label="{{ __('تحديد كل المشاريع الظاهرة') }}"><span></span></label></th>@endif<th>{{ __('المشروع') }}</th><th>{{ __('الفريق') }}</th><th>{{ __('المهام') }}</th><th>{{ __('التسليم') }}</th><th>{{ __('الإنجاز') }}</th><th>{{ __('الحالة') }}</th></tr></thead>
                     <tbody>
                         @foreach ($projects as $project)
                             @php
@@ -105,6 +134,7 @@
                                 $late = ProjectStats::isDelayed($project);
                             @endphp
                             <tr>
+                                @if ($canEdit)<td class="is-tight"><label class="ed-pick ed-pick--inline"><input type="checkbox" name="ids[]" value="{{ $project->id }}" form="edBulk" data-bulk-item aria-label="{{ __('تحديد') }} {{ $project->project_name }}"><span></span></label></td>@endif
                                 <td>
                                     <a class="ed-table__title" href="{{ route('projects.show', $project->id) }}">{{ $project->project_name }}</a>
                                     <span class="ed-table__sub">{{ $project->customer->name ?? __('بدون عميل') }}</span>
@@ -200,4 +230,98 @@
         @endif
     </section>
 </div>
+
+@if ($canEdit && in_array($view, ['cards', 'table'], true) && $projects->isNotEmpty())
+    <form id="edBulk" method="POST" action="{{ route('edata.projects.bulk') }}" class="ed-bulk" data-bulk hidden>
+        @csrf
+        <span class="ed-bulk__count"><b class="ed-num" data-bulk-count>0</b> {{ __('مشروع محدد') }}</span>
+        <button type="button" class="ed-btn ed-btn--ghost ed-btn--sm" data-bulk-toggle>{{ __('تحديد كل الظاهر') }}</button>
+        <label class="ed-bulk__to">{{ __('غيّر الحالة إلى') }}
+            <select class="ed-select" name="status" required aria-label="{{ __('الحالة الجديدة') }}">
+                @foreach (Labels::PROJECT_STATUSES as $value => $pair)<option value="{{ $value }}" @selected($value === 'complete')>{{ __($pair[0]) }}</option>@endforeach
+            </select>
+        </label>
+        <button type="submit" class="ed-btn ed-btn--primary ed-btn--sm"><i class="ti ti-check"></i>{{ __('تطبيق') }}</button>
+        <button type="button" class="ed-btn ed-btn--ghost ed-btn--sm" data-bulk-clear aria-label="{{ __('إلغاء التحديد') }}"><i class="ti ti-x"></i></button>
+    </form>
+@endif
 @endsection
+
+@push('edata-scripts')
+<script>
+(function () {
+    // Several projects at once: tick cards or rows, pick a status, apply.
+    var form = document.querySelector('[data-bulk]');
+    if (form) {
+        var items = function () { return Array.prototype.slice.call(document.querySelectorAll('[data-bulk-item]')); };
+        var all = document.querySelector('[data-bulk-all]');
+        var sync = function () {
+            var on = items().filter(function (c) { return c.checked; }).length;
+            form.hidden = on === 0;
+            form.querySelector('[data-bulk-count]').textContent = on;
+            form.querySelector('[data-bulk-toggle]').textContent = on === items().length ? @json(__('إلغاء تحديد الكل')) : @json(__('تحديد كل الظاهر'));
+            if (all) { all.checked = on > 0 && on === items().length; all.indeterminate = on > 0 && on < items().length; }
+            items().forEach(function (c) { var card = c.closest('.ed-pcard, tr'); if (card) { card.classList.toggle('is-picked', c.checked); } });
+        };
+        var setAll = function (value) { items().forEach(function (c) { c.checked = value; }); sync(); };
+        document.addEventListener('change', function (e) {
+            if (e.target.matches('[data-bulk-item]')) { sync(); }
+            if (e.target.matches('[data-bulk-all]')) { setAll(e.target.checked); }
+        });
+        form.querySelector('[data-bulk-toggle]').addEventListener('click', function () { setAll(!items().every(function (c) { return c.checked; })); });
+        form.querySelector('[data-bulk-clear]').addEventListener('click', function () { setAll(false); });
+        sync();
+    }
+
+    // Each card is a small glass tank: the liquid rises to the project's progress,
+    // the number counts up with it, and the glass catches the light under the pointer.
+    var stage = document.querySelector('[data-pstage]');
+    if (!stage) { return; }
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cards = Array.prototype.slice.call(stage.querySelectorAll('.ed-pcard'));
+    function countUp(el) {
+        var target = parseInt(el.dataset.pct, 10) || 0;
+        if (still || target === 0) { el.textContent = target; return; }
+        var start = null, ms = 1100;
+        function step(t) {
+            if (start === null) { start = t; }
+            var k = Math.min(1, (t - start) / ms);
+            el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+            if (k < 1) { requestAnimationFrame(step); }
+        }
+        el.textContent = 0;
+        requestAnimationFrame(step);
+        // A background tab pauses animation frames; never leave the number short.
+        setTimeout(function () { el.textContent = target; }, ms + 400);
+    }
+    var seen = function (card) {
+        card.classList.add('is-in');
+        var n = card.querySelector("[data-pct]");
+        if (n) { setTimeout(function () { countUp(n); }, (parseInt(card.style.getPropertyValue('--i'), 10) || 0) * 45 + 150); }
+    };
+    if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) { if (e.isIntersecting) { seen(e.target); io.unobserve(e.target); } });
+        }, { threshold: .25 });
+        cards.forEach(function (c) { io.observe(c); });
+    } else {
+        cards.forEach(seen);
+    }
+    if (still || !window.matchMedia('(hover: hover)').matches) { return; }
+    cards.forEach(function (card) {
+        card.addEventListener('pointermove', function (e) {
+            var r = card.getBoundingClientRect();
+            var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+            card.style.setProperty('--mx', (x * 100) + '%');
+            card.style.setProperty('--my', (y * 100) + '%');
+            card.style.setProperty('--rx', ((0.5 - y) * 6).toFixed(2) + 'deg');
+            card.style.setProperty('--ry', ((x - 0.5) * 8).toFixed(2) + 'deg');
+            card.style.setProperty('--tilt', ((x - 0.5) * -10).toFixed(2) + 'deg');
+        });
+        card.addEventListener('pointerleave', function () {
+            ['--rx', '--ry', '--tilt'].forEach(function (k) { card.style.setProperty(k, '0deg'); });
+        });
+    });
+})();
+</script>
+@endpush

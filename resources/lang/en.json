@@ -3855,5 +3855,19 @@
     "غياب": "Absence",
     "إلغاء التعديل والرجوع للحالة الأصلية": "Undo and go back to the original state",
     "تعديل الحالة": "Change state",
-    "يُحفظ في سجل الأنشطة، ويصل للموظف إشعار بالتعديل.": "Kept in the activity log, and the employee is notified."
+    "يُحفظ في سجل الأنشطة، ويصل للموظف إشعار بالتعديل.": "Kept in the activity log, and the employee is notified.",
+    "الدوام الكامل يتبع أيام عمل الشركة. في الدوام الجزئي يُحسب الحضور والغياب في الأيام المختارة فقط. في «حضور تلقائي» يُحسب كل يوم عمل حضوراً كاملاً بلا تسجيل، ولا يظهر غياب.": "Full time follows the company work days. Part time counts attendance and absence on the chosen days only. With “Automatic attendance” every work day counts as a full present day without clocking in, and no absence shows.",
+    "حضور تلقائي": "Automatic attendance",
+    "تحديد": "Select",
+    "تحديد الكل": "Select all",
+    "تحديد كل المشاريع الظاهرة": "Select all projects shown",
+    "مشروع محدد": "selected",
+    "تحديد كل الظاهر": "Select all shown",
+    "إلغاء تحديد الكل": "Clear all",
+    "غيّر الحالة إلى": "Change status to",
+    "تطبيق": "Apply",
+    "إلغاء التحديد": "Clear selection",
+    "باقي": "Due in",
+    "فتح": "Open",
+    "الإنجاز": "Progress"
 }
