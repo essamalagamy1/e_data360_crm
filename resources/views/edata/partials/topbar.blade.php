@@ -14,15 +14,7 @@
     <div class="ed-top__title"><bdi>@yield('page-title')</bdi></div>
     <div class="ed-top__space"></div>
 
-    @if ($edEmployee)
-        @if ($edOpen)
-            <a class="ed-clockchip is-on" href="{{ route('edata.me.attendance') }}" data-clockchip data-server-epoch="{{ now('UTC')->getTimestamp() }}" data-open-since="{{ $edService->moment($edOpen, 'in')->getTimestamp() }}">
-                <i class="ed-pulse"></i><span class="t">{{ __('تعمل منذ') }}</span> <b class="ed-ltr">00:00:00</b>
-            </a>
-        @else
-            <a class="ed-clockchip" href="{{ route('edata.me.attendance') }}"><i class="ed-pulse"></i><span>{{ __('سجّل حضورك') }}</span></a>
-        @endif
-    @endif
+    @include('edata.partials._clockchip')
 
     <div class="ed-pop" id="edBell" data-feed="{{ route('edata.notifications.feed') }}" data-empty="{{ __('لا توجد إشعارات حالياً.') }}" data-failed="{{ __('تعذر تحميل الإشعارات.') }}">
         <button type="button" class="ed-iconbtn" data-pop aria-expanded="false" aria-label="{{ __('الإشعارات') }}">

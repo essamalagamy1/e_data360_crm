@@ -167,8 +167,13 @@ jobs:
           "$php" -v | head -n 1
           "$php" artisan migrate --force
           "$php" artisan view:clear
-          "$php" artisan route:clear
           "$php" artisan config:cache
+          # Cached routes spare every request from registering ~1,800 routes again.
+          # If caching ever fails the site still works, only slower, so the deploy goes on.
+          "$php" artisan route:cache || { echo "::warning::route:cache failed, routes left uncached"; "$php" artisan route:clear; }
+          "$php" artisan event:cache || true
+          # Pages compile once here instead of on the first visit after a deploy.
+          "$php" artisan view:cache || true
           REMOTE
 
       - name: Check the site answers

@@ -192,8 +192,12 @@
                 var form = pending;
                 pending = null;
                 dialog.close();
-                startVeil(form);
-                form.submit();
+                if (form.dataset.momentForm !== undefined && window.fetch) {
+                    sendMoment(form);
+                } else {
+                    startVeil(form);
+                    form.submit();
+                }
             }
         });
     }
@@ -219,6 +223,79 @@
         }
     }, true);
 
+    /* ---------- Clock-in and clock-out without reloading the page ---------- */
+    // Only the day card, the top-bar chip and the moment come back, so the button answers at once.
+    // Anything unexpected (an expired session, no connection) falls back to the normal form post.
+    function swapIn(old, markup) {
+        var holder = document.createElement('div');
+        holder.innerHTML = (markup || '').trim();
+        var fresh = holder.firstElementChild;
+        if (fresh) { old.replaceWith(fresh); } else { old.parentNode.removeChild(old); }
+        return fresh;
+    }
+    function sendMoment(form) {
+        if (form.dataset.sending === '1') { return; }
+        form.dataset.sending = '1';
+        $$('button[type="submit"], .ed-clock__btn', form).forEach(function (button) { button.disabled = true; });
+        var veil = startVeil(form);
+        var dropVeil = function () { if (veil && veil.parentNode) { veil.parentNode.removeChild(veil); } };
+        fetch(form.action, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: new FormData(form)
+        }).then(function (response) {
+            if (response.status === 422) {
+                return response.json().then(function (data) { throw { refused: (data && data.message) || '' }; });
+            }
+            if (!response.ok) { throw {}; }
+            return response.json();
+        }).then(function (data) {
+            if (!data || !data.ok) { throw {}; }
+            var day = form.closest('[data-day]') || $('[data-day]');
+            if (day && data.day) {
+                var freshDay = swapIn(day, data.day);
+                if (freshDay) { startClock(freshDay); }
+            }
+            var chip = $('.ed-clockchip');
+            if (chip && typeof data.chip === 'string') {
+                swapIn(chip, data.chip);
+                startChip();
+            }
+            if (data.moment) {
+                var momentHolder = document.createElement('div');
+                momentHolder.innerHTML = data.moment.trim();
+                var shown = momentHolder.firstElementChild;
+                if (shown) {
+                    document.body.appendChild(shown);
+                    showMoment(shown, data.reload ? function () { window.location.reload(); } : null);
+                }
+            } else if (data.reload) {
+                window.location.reload();
+            }
+            setTimeout(dropVeil, 300);
+        }).catch(function (problem) {
+            form.dataset.sending = '';
+            if (problem && typeof problem.refused === 'string') {
+                form.dataset.confirmed = '';
+                $$('button[type="submit"], .ed-clock__btn', form).forEach(function (button) { button.disabled = false; });
+                dropVeil();
+                if (problem.refused) { toast(problem.refused, 'error'); }
+                return;
+            }
+            // The normal post still works and shows the same result after a reload.
+            form.dataset.confirmed = '1';
+            form.dataset.plain = '1';
+            form.submit();
+        });
+    }
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented || form.dataset.momentForm === undefined || form.dataset.plain === '1' || !window.fetch) { return; }
+        event.preventDefault();
+        sendMoment(form);
+    });
+
     /* ---------- Buttons stay honest while a form is sending ---------- */
     document.addEventListener('submit', function (event) {
         if (event.defaultPrevented) { return; }
@@ -237,7 +314,7 @@
 
     /* Clock-in and clock-out grow out of the button, then the next page takes over. */
     function startVeil(form) {
-        if (!form || form.dataset.momentForm === undefined) { return; }
+        if (!form || form.dataset.momentForm === undefined) { return null; }
         var origin = $('button', form);
         var rect = origin ? origin.getBoundingClientRect() : null;
         var veil = document.createElement('div');
@@ -247,6 +324,7 @@
             veil.style.setProperty('--y', Math.round(rect.top + rect.height / 2) + 'px');
         }
         document.body.appendChild(veil);
+        return veil;
     }
 
     /* ---------- Tabs: instant, and the URL remembers the tab ---------- */
@@ -291,7 +369,11 @@
         total = Math.max(0, Math.floor(total));
         return pad(Math.floor(total / 3600)) + ':' + pad(Math.floor(total % 3600 / 60)) + ':' + pad(total % 60);
     }
-    var clockRoot = $('[data-clock]');
+    var clockTimers = [];
+    function startClock(scope) {
+    clockTimers.forEach(clearInterval);
+    clockTimers = [];
+    var clockRoot = scope && scope.matches && scope.matches('[data-clock]') ? scope : $('[data-clock]', scope);
     if (clockRoot) {
         var serverEpoch = parseInt(clockRoot.dataset.serverEpoch, 10);
         var offset = serverEpoch * 1000 - Date.now();
@@ -311,9 +393,11 @@
             if (totalEl) { totalEl.textContent = formatDuration(finished + running); }
         };
         tick();
-        setInterval(tick, 1000);
-        if (drawArc) { setInterval(drawArc, 30000); }
+        clockTimers.push(setInterval(tick, 1000));
+        if (drawArc) { clockTimers.push(setInterval(drawArc, 30000)); }
     }
+    }
+    startClock(document);
 
     /* ---------- The day arc: the sun follows the server's clock across the workday ---------- */
     function dayArc(host, serverOffset) {
@@ -430,8 +514,7 @@
     window.edBurst = burst;
 
     /* ---------- The moment after clock-in and clock-out ---------- */
-    var moment = $('#edMoment');
-    if (moment) {
+    function showMoment(moment, afterClose) {
         var seconds = parseInt(moment.dataset.seconds || '10', 10);
         moment.style.setProperty('--seconds', seconds + 's');
         document.documentElement.style.overflow = 'hidden';
@@ -459,7 +542,7 @@
             moment.classList.add('is-leaving');
             document.documentElement.style.overflow = '';
             document.removeEventListener('keydown', onMomentKey);
-            setTimeout(function () { moment.remove(); }, 520);
+            setTimeout(function () { moment.remove(); if (afterClose) { afterClose(); } }, 520);
         };
         var onMomentKey = function (event) {
             if (event.key === 'Escape') { closeMoment(); }
@@ -468,6 +551,7 @@
         document.addEventListener('keydown', onMomentKey);
         setTimeout(closeMoment, seconds * 1000);
     }
+    if ($('#edMoment')) { showMoment($('#edMoment')); }
 
     /* ---------- One-click task completion on the employee's page ---------- */
     document.addEventListener('click', function (event) {
@@ -535,6 +619,9 @@
             burst(window.innerWidth / 2, Math.min(220, window.innerHeight / 3), 70);
         }, 250);
     }
+    var chipTimer = null;
+    function startChip() {
+    if (chipTimer) { clearInterval(chipTimer); chipTimer = null; }
     var chip = $('[data-clockchip]');
     if (chip) {
         var chipOffset = parseInt(chip.dataset.serverEpoch, 10) * 1000 - Date.now();
@@ -542,8 +629,10 @@
         var chipEl = $('b', chip);
         var chipTick = function () { chipEl.textContent = formatDuration((Date.now() + chipOffset) / 1000 - chipSince); };
         chipTick();
-        setInterval(chipTick, 1000);
+        chipTimer = setInterval(chipTick, 1000);
     }
+    }
+    startChip();
 
     /* ---------- Kanban: move a card, confirm with the server, undo if refused ---------- */
     function post(url, payload) {

@@ -63,7 +63,7 @@ class DashboardController extends Controller
         }
 
         $adminSettings = Utility::settings();
-        if ($adminSettings['display_landing_page'] == 'on' && \Schema::hasTable('landing_page_settings')) {
+        if ($adminSettings['display_landing_page'] == 'on' && \App\Support\Edata\Tables::has('landing_page_settings')) {
 
             $lang = Utility::getValByName('default_language');
             \App::setLocale($lang ?? 'en');

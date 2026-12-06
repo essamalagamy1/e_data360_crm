@@ -571,7 +571,8 @@ Route::group(['middleware' => ['verified']], function () {
             Route::post('invoice/{id}/payment', [InvoiceController::class, 'createPayment'])->name('invoice.payment');
             Route::post('invoice/{id}/payment/{pid}/destroy', [InvoiceController::class, 'paymentDestroy'])->name('invoice.payment.destroy');
             Route::get('invoice/items', [InvoiceController::class, 'items'])->name('invoice.items');
-            Route::resource('invoice', InvoiceController::class);
+            // The plain create URL keeps working; its name moves aside so the routes can be cached.
+            Route::resource('invoice', InvoiceController::class)->names(['create' => 'invoice.create.plain']);
             Route::get('invoice/create/{cid}', [InvoiceController::class, 'create'])->name('invoice.create');
 
         }

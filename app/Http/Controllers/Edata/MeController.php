@@ -154,7 +154,7 @@ class MeController extends BaseController
     {
         $employee = Employee::where('user_id', $this->me()->id)->first();
         if (!$employee) {
-            return back()->with('error', __('حسابك غير مرتبط بسجل موظف، لذلك لا يمكنه تسجيل الحضور.'));
+            return $this->clockRefused($request, __('حسابك غير مرتبط بسجل موظف، لذلك لا يمكنه تسجيل الحضور.'));
         }
 
         $company = $this->companyId();
@@ -163,20 +163,22 @@ class MeController extends BaseController
         try {
             $row = $service->clockIn($employee, $request->ip());
         } catch (DomainException $e) {
-            return back()->with('error', __($e->getMessage()));
+            return $this->clockRefused($request, __($e->getMessage()));
         }
 
         [, $open] = $this->taskQueries();
         $nearest = (clone $open)->orderByRaw('end_date IS NULL, end_date ASC')->value('name');
+        $state = $service->stateFor($employee);
+        $moment = Moments::clockIn($employee, $row, $state, (clone $open)->count(), $nearest, $company);
 
-        return back()->with('ed_moment', Moments::clockIn($employee, $row, $service->stateFor($employee), (clone $open)->count(), $nearest, $company));
+        return $this->clockDone($request, $employee, $service, $state, $moment);
     }
 
     public function clockOut(Request $request)
     {
         $employee = Employee::where('user_id', $this->me()->id)->first();
         if (!$employee) {
-            return back()->with('error', __('حسابك غير مرتبط بسجل موظف، لذلك لا يمكنه تسجيل الانصراف.'));
+            return $this->clockRefused($request, __('حسابك غير مرتبط بسجل موظف، لذلك لا يمكنه تسجيل الانصراف.'));
         }
 
         $company = $this->companyId();
@@ -187,7 +189,7 @@ class MeController extends BaseController
         try {
             $service->clockOut($employee, $request->ip());
         } catch (DomainException $e) {
-            return back()->with('error', __($e->getMessage()));
+            return $this->clockRefused($request, __($e->getMessage()));
         }
 
         // The end-of-day report is optional; it lands on the managers' daily reports page.
@@ -199,13 +201,49 @@ class MeController extends BaseController
             );
         }
         // Leaving for the day also stops a task timer that is still running.
+        $stoppedTimer = false;
         if ($running = EmployeeServices::runningTimer($this->me()->id)) {
             EmployeeServices::stopTimer($running);
+            $stoppedTimer = true;
         }
 
         [$base] = $this->taskQueries();
         $doneToday = (clone $base)->whereNull('cancelled_at')->where('is_complete', 1)->whereDate('marked_at', Carbon::today($service->rules()['zone']))->count();
+        $state = $service->stateFor($employee);
+        $moment = Moments::clockOut($employee, $state, $doneToday, $company);
 
-        return back()->with('ed_moment', Moments::clockOut($employee, $service->stateFor($employee), $doneToday, $company));
+        // A stopped task timer shows elsewhere on the page, so that page is loaded fresh after the moment.
+        return $this->clockDone($request, $employee, $service, $state, $moment, $stoppedTimer);
+    }
+
+    /**
+     * After clock-in or clock-out. The page sends the button without reloading and gets back only
+     * the pieces that changed (the day card, the top-bar chip and the moment), which is far lighter
+     * than loading the whole page again. A plain form post still gets the old redirect.
+     */
+    private function clockDone(Request $request, Employee $employee, AttendanceService $service, array $state, array $moment, bool $reload = false)
+    {
+        if (!$request->expectsJson()) {
+            return back()->with('ed_moment', $moment);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'day' => view('edata.attendance._clock', ['employee' => $employee, 'state' => $state])->render(),
+            'chip' => view('edata.partials._clockchip', [
+                'edEmployee' => $employee,
+                'edOpen' => $service->openSession($employee),
+                'edService' => $service,
+            ])->render(),
+            'moment' => view('edata.partials.moment', ['moment' => $moment])->render(),
+            'reload' => $reload,
+        ]);
+    }
+
+    private function clockRefused(Request $request, string $message)
+    {
+        return $request->expectsJson()
+            ? response()->json(['ok' => false, 'message' => $message], 422)
+            : back()->with('error', $message);
     }
 }

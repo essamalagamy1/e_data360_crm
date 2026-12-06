@@ -526,7 +526,7 @@ class Utility extends Model
             $languages = Utility::langList();
 
 
-            if (\Schema::hasTable('languages')) {
+            if (\App\Support\Edata\Tables::has('languages')) {
                 $settings = Utility::settings();
                 if (!empty($settings['disable_lang'])) {
                     $disabledlang = explode(',', $settings['disable_lang']);

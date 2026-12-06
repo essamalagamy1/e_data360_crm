@@ -290,7 +290,7 @@ class PeopleController extends BaseController
         $employee = $person->relationLoaded('employee') ? $person->employee : Employee::where('user_id', $person->id)->first();
         if ($employee && (AttendanceEmployee::where('employee_id', $employee->id)->exists()
             || DB::table('leaves')->where('employee_id', $employee->id)->exists()
-            || (\Illuminate\Support\Facades\Schema::hasTable('edata_requests') && DB::table('edata_requests')->where('employee_id', $employee->id)->exists()))) {
+            || (\App\Support\Edata\Tables::has('edata_requests') && DB::table('edata_requests')->where('employee_id', $employee->id)->exists()))) {
             return true;
         }
 
@@ -399,7 +399,7 @@ class PeopleController extends BaseController
             'designations' => Designation::where('created_by', $company)->orderBy('name')->get(['id', 'name', 'department_id']),
             'statuses' => Labels::EMPLOYMENT_STATUSES,
             'leaveTypes' => DB::table('leave_types')->where('created_by', $company)->orderBy('title')->get(['id', 'title', 'days']),
-            'allowances' => $employee && \Illuminate\Support\Facades\Schema::hasTable('edata_leave_allowances')
+            'allowances' => $employee && \App\Support\Edata\Tables::has('edata_leave_allowances')
                 ? DB::table('edata_leave_allowances')->where('employee_id', $employee->id)->pluck('days', 'leave_type_id')
                 : collect(),
             'formBalances' => $employee
@@ -457,7 +457,7 @@ class PeopleController extends BaseController
      */
     private function saveAllowances(Employee $employee, array $data): void
     {
-        if (!array_key_exists('allowance', $data) || !\Illuminate\Support\Facades\Schema::hasTable('edata_leave_allowances')) {
+        if (!array_key_exists('allowance', $data) || !\App\Support\Edata\Tables::has('edata_leave_allowances')) {
             return;
         }
         $company = $this->companyId();

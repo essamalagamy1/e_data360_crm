@@ -1,5 +1,6 @@
-{{-- The screen after clock-in or clock-out. Comes from a one-time session flash, so a reload never replays it. --}}
-@php $moment = session('ed_moment'); @endphp
+{{-- The screen after clock-in or clock-out. Comes from a one-time session flash, so a reload never replays it,
+     or straight from the clock-in / clock-out reply when the page sends it without reloading. --}}
+@php $moment = $moment ?? session('ed_moment'); @endphp
 @if (is_array($moment))
     <div class="ed-moment is-{{ $moment['kind'] }}" id="edMoment" role="dialog" aria-modal="true" aria-labelledby="edMomentTitle" data-seconds="{{ (int) ($moment['seconds'] ?? 10) }}">
         <div class="ed-moment__sky" aria-hidden="true">

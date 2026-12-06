@@ -382,14 +382,14 @@ class AttendanceService
             ->groupBy('employee_id');
 
         // Approved permissions (late arrival or early leave) excuse the late flag on that day.
-        $permissions = \Illuminate\Support\Facades\Schema::hasTable('edata_requests')
+        $permissions = \App\Support\Edata\Tables::has('edata_requests')
             ? \Illuminate\Support\Facades\DB::table('edata_requests')->whereIn('employee_id', $ids)->where('kind', 'permission')
                 ->where('status', 'approved')->whereBetween('date', [$from, $to])->get()
                 ->mapWithKeys(fn ($p) => [$p->employee_id . '|' . Carbon::parse($p->date)->toDateString() => true])
             : collect();
 
         // Days a manager decided by hand (excused, day off, absent).
-        $decided = \Illuminate\Support\Facades\Schema::hasTable('edata_day_statuses')
+        $decided = \App\Support\Edata\Tables::has('edata_day_statuses')
             ? \Illuminate\Support\Facades\DB::table('edata_day_statuses')->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])->get()
                 ->mapWithKeys(fn ($d) => [$d->employee_id . '|' . Carbon::parse($d->date)->toDateString() => $d->status])
             : collect();

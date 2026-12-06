@@ -7,7 +7,7 @@
     use App\Support\Edata\TaskRules;
     $isLate = TaskRules::isOverdue($task, $company);
     $edMeId = (int) auth()->id();
-    $edTimerOk = \Illuminate\Support\Facades\Schema::hasTable('edata_task_timers');
+    $edTimerOk = \App\Support\Edata\Tables::has('edata_task_timers');
     $edCanTime = $edTimerOk && \App\Support\Edata\EmployeeServices::allows(auth()->user(), 'timer') && (auth()->user()->can('edit project task') || in_array($edMeId, TaskRules::assigneeIds($task), true));
     $edRunning = $edTimerOk ? \App\Support\Edata\EmployeeServices::runningTimer($edMeId) : null;
     $edRunningHere = $edRunning && (int) $edRunning->task_id === (int) $task->id;

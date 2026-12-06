@@ -63,7 +63,7 @@ class EmployeeServices
     public static function leaveBalances(Employee $employee, int $company, Carbon $today): Collection
     {
         $types = DB::table('leave_types')->where('created_by', $company)->orderBy('title')->get(['id', 'title', 'days']);
-        $rows = Schema::hasTable('edata_leave_allowances')
+        $rows = \App\Support\Edata\Tables::has('edata_leave_allowances')
             ? DB::table('edata_leave_allowances')->where('employee_id', $employee->id)->get()->keyBy('leave_type_id')
             : collect();
         $own = $rows->map(fn ($r) => $r->days);

@@ -31,7 +31,7 @@
         })->filter()->values();
     }
 @endphp
-<section class="ed-day ed-sky is-{{ $hero['phase'] }}"
+<section class="ed-day ed-sky is-{{ $hero['phase'] }}" data-day
          @if ($heroState)
              data-clock
              data-server-epoch="{{ $heroState['server_epoch'] }}"

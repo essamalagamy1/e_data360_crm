@@ -27,8 +27,8 @@
     $edCanDaily = \App\Support\Edata\EmployeeServices::allows($edMe, 'daily');
     $edCanSuggestions = \App\Support\Edata\EmployeeServices::allows($edMe, 'suggestions');
     $edCanReviews = \App\Support\Edata\EmployeeServices::allows($edMe, 'reviews');
-    $edNewSuggestions = $edCanSuggestions && \Illuminate\Support\Facades\Schema::hasTable('edata_suggestions') ? \Illuminate\Support\Facades\DB::table('edata_suggestions')->where('company_id', $edCompany)->where('status', 'new')->count() : 0;
-    $edPending = $edCanApprove && \Illuminate\Support\Facades\Schema::hasTable('edata_requests') ? \App\Support\Edata\EmployeeServices::pendingCount($edCompany) : 0;
+    $edNewSuggestions = $edCanSuggestions && \App\Support\Edata\Tables::has('edata_suggestions') ? \Illuminate\Support\Facades\DB::table('edata_suggestions')->where('company_id', $edCompany)->where('status', 'new')->count() : 0;
+    $edPending = $edCanApprove && \App\Support\Edata\Tables::has('edata_requests') ? \App\Support\Edata\EmployeeServices::pendingCount($edCompany) : 0;
     $edCanAnnounce = Access::isOwner($edMe) || $edMe->can('create announcement') || $edMe->can('manage announcement');
 @endphp
 
