@@ -71,6 +71,9 @@
         @if ($hasFilter)
             <a class="ed-btn ed-btn--ghost ed-btn--sm" href="{{ route('dashboard') }}">{{ __('مسح الفلاتر') }}</a>
         @endif
+        @if ($canCreateInvoice)
+            <a class="ed-btn ed-btn--primary" href="{{ route('edata.invoices.create') }}" data-quick-invoice><i class="ti ti-file-plus"></i>{{ __('فاتورة جديدة') }}</a>
+        @endif
     </form>
 </div>
 
@@ -99,7 +102,7 @@
             </div>
         </section>
 
-        <section class="ed-group" style="grid-column: span {{ $money ? 4 : 12 }}">
+        <section class="ed-group" style="grid-column: span {{ ($money || $invoiceMonth) ? 4 : 12 }}">
             <div class="ed-group__head"><h2><i class="ti ti-checkbox"></i>{{ __('المهام') }}</h2><a class="ed-link" style="font-size:12.5px" href="{{ route('edata.tasks.index') }}">{{ __('كل المهام') }}</a></div>
             <div class="ed-group__nums">
                 <x-ed.figure :label="__('مفتوحة')" :count="$taskCounts['open']" :href="route('edata.tasks.index')" />
@@ -108,6 +111,17 @@
             </div>
         </section>
         @endunless
+
+        @if ($invoiceMonth)
+            {{-- Who can add invoices without the finance permission sees only this month's invoice total. --}}
+            <section class="ed-group" style="grid-column: span 8" data-month-invoices>
+                <div class="ed-group__head"><h2><i class="ti ti-file-invoice"></i>{{ __('فواتير الشهر الحالي') }}</h2><span class="ed-muted" style="font-size:12.5px">{{ Labels::date($now->copy()->startOfMonth()) }} - {{ Labels::date($now) }}</span></div>
+                <div class="ed-group__nums" style="align-items:center">
+                    <x-ed.figure :label="__('إجمالي فواتير الشهر')" :money="$invoiceMonth['billed']" :company="$company" :hint="$invoiceMonth['count'] . ' ' . __('فاتورة')" />
+                    <a class="ed-btn ed-btn--primary" href="{{ route('edata.invoices.create') }}" style="justify-self:start"><i class="ti ti-file-plus"></i>{{ __('إضافة فاتورة') }}</a>
+                </div>
+            </section>
+        @endif
 
         @if ($money)
             <section class="ed-group" style="grid-column: span {{ $financeOnly ? 12 : 8 }}">

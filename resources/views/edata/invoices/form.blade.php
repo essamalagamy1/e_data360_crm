@@ -18,7 +18,7 @@
 @endphp
 
 @section('content')
-<x-ed.head :title="$invoice->exists ? Fmt::invoiceNumber($invoice->invoice_id, $company) : __('فاتورة جديدة')" :crumbs="[__('الفواتير') => route('edata.invoices.index')]" />
+<x-ed.head :title="$invoice->exists ? Fmt::invoiceNumber($invoice->invoice_id, $company) : __('فاتورة جديدة')" :crumbs="auth()->user()->can('manage invoice') ? [__('الفواتير') => route('edata.invoices.index')] : [__('الرئيسية') => route('dashboard')]" />
 
 @if ($locked)
     <div class="ed-alert tone-warn" style="margin-bottom:14px"><i class="ti ti-lock"></i><span>{{ __('هذه الفاتورة عليها دفعات مسجلة، لذلك بنودها وعميلها مقفلان. يمكنك تعديل الربط بالمشروع والاستحقاق والملاحظات.') }}</span></div>
@@ -161,7 +161,7 @@
                 <textarea class="ed-textarea" name="notes" rows="3" aria-label="{{ __('ملاحظات') }}" placeholder="{{ __('تظهر للعميل في الفاتورة، مثل طريقة الدفع وبيانات التحويل.') }}">{{ old('notes', $invoice->notes) }}</textarea>
             </div>
             <div class="ed-form__foot">
-                <a class="ed-btn" href="{{ $invoice->exists ? route('edata.invoices.show', $invoice->id) : route('edata.invoices.index') }}">{{ __('إلغاء') }}</a>
+                <a class="ed-btn" href="{{ $invoice->exists ? route('edata.invoices.show', $invoice->id) : (auth()->user()->can('manage invoice') ? route('edata.invoices.index') : route('dashboard')) }}">{{ __('إلغاء') }}</a>
                 <button class="ed-btn ed-btn--primary" type="submit">{{ $invoice->exists ? __('حفظ الفاتورة') : __('إنشاء الفاتورة') }}</button>
             </div>
         </section>

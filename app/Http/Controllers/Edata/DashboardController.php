@@ -191,6 +191,17 @@ class DashboardController extends BaseController
             ];
         }
 
+        // Adding an invoice from the home page. Whoever may add invoices but not see the
+        // finance figures (the manager role) gets only this month's invoice total.
+        $data['canCreateInvoice'] = $me->can('create invoice');
+        $data['invoiceMonth'] = null;
+        if ($data['canCreateInvoice'] && !$canFinance) {
+            $data['invoiceMonth'] = InvoiceMath::summary(
+                Access::invoices($me)->whereBetween('invoices.issue_date', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()]),
+                $company
+            );
+        }
+
         // Charts
         $data['taskTrend'] = $this->taskTrend($me, $company, $doneStages, $from, $to, $projectFilter, $employeeFilter);
         $data['employeeTasks'] = $this->employeeTasks($me, $doneStages, $from, $to, $projectFilter);

@@ -194,7 +194,10 @@ class InvoiceController extends BaseController
             default => 'تم إنشاء الفاتورة ' . $number . ' كمسودة.',
         };
 
-        return $this->done($message, route('edata.invoices.show', $invoice->id));
+        // Who may add invoices but not open them (the manager role) goes back to the home page.
+        $canOpen = $me->can('manage invoice') || $me->can('show invoice');
+
+        return $this->done($message, $canOpen ? route('edata.invoices.show', $invoice->id) : route('dashboard'));
     }
 
     /** The money arrived outside the system: the whole remaining amount counts as collected today. */
