@@ -13,6 +13,7 @@
         'overview' => [__('نظرة عامة'), null],
         'tasks' => [__('المهام'), $tasks->count()],
         'team' => [__('الفريق'), $team->count()],
+        'files' => [__('الملفات'), $files->count()],
         'deadlines' => [__('المواعيد النهائية'), $deadlines->count()],
     ];
     if ($canSeeInvoices) { $tabs['invoices'] = [__('الفواتير'), $invoices->count()]; }
@@ -170,6 +171,55 @@
             @endif
         </div>
 
+        <div class="ed-tabpane {{ $tab === 'files' ? 'is-active' : '' }}" id="tab-files">
+            <form method="POST" action="{{ route('edata.projects.files.store', $project->id) }}" enctype="multipart/form-data" class="ed-drop" data-file-drop>
+                @csrf
+                <label class="ed-drop__zone">
+                    <input type="file" name="files[]" multiple accept="{{ collect(\App\Http\Controllers\Edata\ProjectFileController::TYPES)->map(fn ($e) => '.' . $e)->implode(',') }}" data-file-input>
+                    <i class="ti ti-cloud-upload" aria-hidden="true"></i>
+                    <b>{{ __('اسحب الملفات هنا أو اضغط للاختيار') }}</b>
+                    <span>{{ __('باور بي آي، إكسل، وورد، باوربوينت، PDF، صور، ملفات مضغوطة. حتى 100 ميجا للملف و10 ملفات في المرة.') }}</span>
+                    <span class="ed-drop__busy">{{ __('جارٍ الرفع...') }}</span>
+                </label>
+            </form>
+            @if ($files->isEmpty())
+                <x-ed.empty small icon="ti-paperclip" :title="__('لا توجد ملفات مرفقة بعد.')" />
+            @else
+                <div class="ed-list">
+                    @foreach ($files as $file)
+                        @php
+                            $kind = match (true) {
+                                in_array($file->extension, ['pbix', 'pbit', 'pbip', 'pbids'], true) => ['ti-chart-bar', 'pbi', 'Power BI'],
+                                in_array($file->extension, ['xlsx', 'xlsm', 'xlsb', 'xls', 'csv'], true) => ['ti-table', 'xls', 'Excel'],
+                                in_array($file->extension, ['docx', 'doc', 'txt'], true) => ['ti-file-text', 'doc', 'Word'],
+                                in_array($file->extension, ['pptx', 'ppt'], true) => ['ti-presentation', 'ppt', 'PowerPoint'],
+                                $file->extension === 'pdf' => ['ti-file-type-pdf', 'pdf', 'PDF'],
+                                in_array($file->extension, ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'], true) => ['ti-photo', 'img', __('صورة')],
+                                in_array($file->extension, ['zip', 'rar', '7z'], true) => ['ti-file-zip', 'zip', __('مضغوط')],
+                                default => ['ti-file', 'any', strtoupper($file->extension)],
+                            };
+                            $kb = $file->size / 1024;
+                            $size = $kb >= 1024 ? number_format($kb / 1024, 1) . ' MB' : max(1, round($kb)) . ' KB';
+                        @endphp
+                        <div data-file-row>
+                            <span class="ed-fileicon ed-fileicon--{{ $kind[1] }}" aria-hidden="true"><i class="ti {{ $kind[0] }}"></i></span>
+                            <div class="ed-list__main">
+                                <a class="ed-list__title" href="{{ route('edata.projects.files.download', [$project->id, $file->id]) }}" dir="auto">{{ $file->name }}</a>
+                                <span class="ed-list__sub">{{ $kind[2] }} · <span class="ed-num">{{ $size }}</span> · {{ $file->uploader->name ?? __('مستخدم') }}، {{ $file->created_at?->diffForHumans() }}</span>
+                            </div>
+                            <a class="ed-btn ed-btn--ghost ed-btn--sm" href="{{ route('edata.projects.files.download', [$project->id, $file->id]) }}" aria-label="{{ __('تحميل') }}"><i class="ti ti-download"></i></a>
+                            @if (\App\Http\Controllers\Edata\ProjectFileController::canRemove(\Auth::user(), $file))
+                                <form method="POST" action="{{ route('edata.projects.files.destroy', [$project->id, $file->id]) }}" data-confirm="{{ __('حذف الملف') }} {{ $file->name }}؟" data-confirm-text="{{ __('لا يمكن استرجاعه بعد الحذف.') }}">
+                                    @csrf @method('DELETE')
+                                    <button class="ed-btn ed-btn--ghost ed-btn--sm" type="submit" aria-label="{{ __('حذف') }}"><i class="ti ti-trash"></i></button>
+                                </form>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
         <div class="ed-tabpane {{ $tab === 'deadlines' ? 'is-active' : '' }}" id="tab-deadlines">
             @if ($deadlines->isEmpty() && $milestones->isEmpty())
                 <x-ed.empty small icon="ti-calendar" :title="__('لا توجد مواعيد قادمة.')" />
@@ -234,3 +284,51 @@
     </section>
 </div>
 @endsection
+
+@push('edata-scripts')
+<style>
+.ed-drop { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.ed-drop__zone { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed var(--line); border-radius: 14px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.ed-drop__zone:hover, .ed-drop.is-over .ed-drop__zone { border-color: var(--cyan); background: var(--surface-2); }
+.ed-drop__zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ed-drop__zone > i { font-size: 30px; color: var(--cyan); }
+.ed-drop__zone > span { font-size: 12.5px; color: var(--text-3); }
+.ed-drop__busy { display: none; font-weight: 600; }
+.ed-drop.is-busy .ed-drop__busy { display: block; color: var(--text) !important; }
+.ed-drop.is-busy .ed-drop__zone { opacity: .7; pointer-events: none; }
+.ed-fileicon { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); color: var(--text-2); }
+.ed-fileicon--pbi { background: #fdf3c4; color: #a37c00; }
+.ed-fileicon--xls { background: #dff3e6; color: #1d7a45; }
+.ed-fileicon--doc { background: #e1ebfb; color: #2a5bb8; }
+.ed-fileicon--ppt { background: #fbe5dc; color: #c04a1d; }
+.ed-fileicon--pdf { background: #fbe0e0; color: #c0292f; }
+.ed-fileicon--img { background: #ece3fa; color: #6c3fc0; }
+.ed-fileicon--zip { background: #eceff3; color: #56606e; }
+</style>
+<script>
+(function () {
+    var form = document.querySelector('[data-file-drop]');
+    if (!form) { return; }
+    var input = form.querySelector('[data-file-input]');
+    var send = function () {
+        if (!input.files.length) { return; }
+        form.classList.add('is-busy');
+        form.submit();
+    };
+    input.addEventListener('change', send);
+    ['dragenter', 'dragover'].forEach(function (name) {
+        form.addEventListener(name, function (event) { event.preventDefault(); form.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (name) {
+        form.addEventListener(name, function () { form.classList.remove('is-over'); });
+    });
+    form.addEventListener('drop', function (event) {
+        event.preventDefault();
+        if (event.dataTransfer && event.dataTransfer.files.length) {
+            input.files = event.dataTransfer.files;
+            send();
+        }
+    });
+})();
+</script>
+@endpush

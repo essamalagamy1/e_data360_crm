@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Edata;
 use App\Models\Customer;
 use App\Models\EdataAuditLog;
 use App\Models\EdataNote;
+use App\Models\EdataProjectFile;
 use App\Models\Invoice;
 use App\Models\Milestone;
 use App\Models\Project;
@@ -17,6 +18,7 @@ use App\Support\Edata\InvoiceMath;
 use App\Support\Edata\Labels;
 use App\Support\Edata\ProjectStats;
 use App\Support\Edata\TaskRules;
+use App\Support\Edata\Tables;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +176,10 @@ class ProjectController extends BaseController
         $notes = EdataNote::where('company_id', $company)->where('notable_type', 'project')->where('notable_id', $record->id)
             ->with('author:id,name')->orderByDesc('id')->get();
 
+        $files = Tables::has('edata_project_files')
+            ? EdataProjectFile::where('company_id', $company)->where('project_id', $record->id)->with('uploader:id,name')->orderByDesc('id')->get()
+            : collect();
+
         $activity = EdataAuditLog::where('company_id', $company)
             ->where(function ($q) use ($record, $tasks) {
                 $q->where(fn ($w) => $w->where('entity_type', 'project')->where('entity_id', $record->id))
@@ -209,6 +215,7 @@ class ProjectController extends BaseController
                 'paid' => $invoices->filter(fn ($i) => !$i->cancelled_at)->sum(fn ($i) => $i->calc['paid']),
             ],
             'notes' => $notes,
+            'files' => $files,
             'activity' => $activity,
             'deadlines' => $deadlines,
             'milestones' => $milestones,

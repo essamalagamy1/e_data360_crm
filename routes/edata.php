@@ -15,6 +15,7 @@ use App\Http\Controllers\Edata\NotificationController;
 use App\Http\Controllers\Edata\PeopleController;
 use App\Http\Controllers\Edata\ProductController;
 use App\Http\Controllers\Edata\ProjectController;
+use App\Http\Controllers\Edata\ProjectFileController;
 use App\Http\Controllers\Edata\PublicInvoiceController;
 use App\Http\Controllers\Edata\RoleController;
 use App\Http\Controllers\Edata\TaskController;
@@ -152,6 +153,9 @@ Route::middleware(['auth', 'verified', 'XSS', 'revalidate'])->group(function () 
     Route::post('projects/{project}/status', [ProjectController::class, 'status'])->whereNumber('project')->name('edata.projects.status');
     Route::post('projects/{project}/team', [ProjectController::class, 'addMember'])->whereNumber('project')->name('edata.projects.team.add');
     Route::delete('projects/{project}/team/{user}', [ProjectController::class, 'removeMember'])->whereNumber('project')->whereNumber('user')->name('edata.projects.team.remove');
+    Route::post('projects/{project}/files', [ProjectFileController::class, 'store'])->whereNumber('project')->name('edata.projects.files.store');
+    Route::get('projects/{project}/files/{file}', [ProjectFileController::class, 'download'])->whereNumber('project')->whereNumber('file')->name('edata.projects.files.download');
+    Route::delete('projects/{project}/files/{file}', [ProjectFileController::class, 'destroy'])->whereNumber('project')->whereNumber('file')->name('edata.projects.files.destroy');
     Route::get('project-list', [LegacyRedirectController::class, 'projects'])->name('edata.projects.index');
     Route::get('project/{project}', [LegacyRedirectController::class, 'project'])->whereNumber('project')->name('edata.projects.show');
 
