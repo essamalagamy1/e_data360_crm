@@ -9,13 +9,20 @@
 
 @section('content')
 <x-ed.head :title="__('الفواتير')" :sub="__('قيمة الفواتير شيء، والمبالغ المحصّلة شيء آخر. الإيراد يُحسب من الدفعات المسجلة فقط.')">
-    <a class="ed-btn" href="{{ route('edata.invoices.export', request()->query()) }}"><i class="ti ti-file-export"></i>{{ __('تصدير Excel') }}</a>
+    @if ($canExport)
+        <a class="ed-btn" href="{{ route('edata.invoices.export', request()->query()) }}"><i class="ti ti-file-export"></i>{{ __('تصدير Excel') }}</a>
+    @endif
     @if ($canCreate)
         <a class="ed-btn ed-btn--primary" href="{{ route('edata.invoices.create') }}"><i class="ti ti-plus"></i>{{ __('فاتورة جديدة') }}</a>
     @endif
 </x-ed.head>
 
 <div class="ed-stack ed-reveal">
+    @if ($month)
+    <div class="ed-figures" data-month-only>
+        <x-ed.figure :label="__('إجمالي فواتير الشهر')" :money="$month['billed']" :company="$company" :hint="$month['count'] . ' ' . __('فاتورة') . ' · ' . Labels::date($now->copy()->startOfMonth()) . ' - ' . Labels::date($now)" />
+    </div>
+    @else
     <div class="ed-figures">
         <x-ed.figure :label="__('إجمالي قيمة الفواتير')" :money="$summary['billed']" :company="$company" :hint="$summary['count'] . ' ' . __('فاتورة')" />
         <x-ed.figure :label="__('إجمالي المدفوعات')" :money="$summary['collected']" :company="$company" tone="good" />
@@ -24,6 +31,7 @@
         <x-ed.figure :label="__('إيراد هذا الشهر')" :money="$monthRevenue" :company="$company" />
         <x-ed.figure :label="__('إيراد هذا العام')" :money="$yearRevenue" :company="$company" />
     </div>
+    @endif
 
     <section class="ed-panel">
         <form class="ed-filters" method="GET" data-autosubmit>

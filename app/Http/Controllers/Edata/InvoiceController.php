@@ -73,8 +73,11 @@ class InvoiceController extends BaseController
     public function index(Request $request)
     {
         $me = $this->me();
-        Access::need($me, 'manage invoice');
+        if (!Access::seesInvoices($me)) {
+            abort(403);
+        }
         $company = $this->companyId();
+        $totals = Access::seesInvoiceTotals($me);
 
         $invoices = $this->filtered($request)
             ->with(['customer:id,name', 'project:id,project_name'])
@@ -85,15 +88,23 @@ class InvoiceController extends BaseController
 
         InvoiceMath::attach($invoices->getCollection(), $company);
 
-        $summary = InvoiceMath::summary(Access::invoices($me), $company);
         $zone = Fmt::timezone($company);
         $now = Carbon::now($zone);
+        // Without the totals permission only this month's invoice total shows.
+        $summary = $totals ? InvoiceMath::summary(Access::invoices($me), $company) : null;
+        $month = $totals ? null : InvoiceMath::summary(
+            Access::invoices($me)->whereBetween('invoices.issue_date', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()]),
+            $company
+        );
 
         return view('edata.invoices.index', [
             'invoices' => $invoices,
             'summary' => $summary,
-            'monthRevenue' => InvoiceMath::collectedBetween($company, $now->copy()->startOfMonth(), $now),
-            'yearRevenue' => InvoiceMath::collectedBetween($company, $now->copy()->startOfYear(), $now),
+            'month' => $month,
+            'now' => $now,
+            'canExport' => $me->can('manage invoice'),
+            'monthRevenue' => $totals ? InvoiceMath::collectedBetween($company, $now->copy()->startOfMonth(), $now) : 0,
+            'yearRevenue' => $totals ? InvoiceMath::collectedBetween($company, $now->copy()->startOfYear(), $now) : 0,
             'customers' => Access::customers($me)->orderBy('name')->get(['id', 'name']),
             'projects' => Access::projects($me)->orderByDesc('id')->limit(300)->get(['id', 'project_name']),
             'company' => $company,
@@ -194,10 +205,7 @@ class InvoiceController extends BaseController
             default => 'تم إنشاء الفاتورة ' . $number . ' كمسودة.',
         };
 
-        // Who may add invoices but not open them (the manager role) goes back to the home page.
-        $canOpen = $me->can('manage invoice') || $me->can('show invoice');
-
-        return $this->done($message, $canOpen ? route('edata.invoices.show', $invoice->id) : route('dashboard'));
+        return $this->done($message, route('edata.invoices.show', $invoice->id));
     }
 
     /** The money arrived outside the system: the whole remaining amount counts as collected today. */
@@ -252,7 +260,9 @@ class InvoiceController extends BaseController
     public function show(int $invoice)
     {
         $me = $this->me();
-        Access::need($me, ['manage invoice', 'show invoice']);
+        if (!Access::seesInvoices($me)) {
+            abort(403);
+        }
         $company = $this->companyId();
         $record = Access::invoices($me)->with(['customer', 'project', 'items.product', 'payments'])->findOrFail($invoice);
         InvoiceMath::attach(collect([$record]), $company);
@@ -284,7 +294,9 @@ class InvoiceController extends BaseController
     public function printView(int $invoice)
     {
         $me = $this->me();
-        Access::need($me, ['manage invoice', 'show invoice']);
+        if (!Access::seesInvoices($me)) {
+            abort(403);
+        }
         $company = $this->companyId();
         $record = Access::invoices($me)->with(['customer', 'project', 'items.product', 'payments'])->findOrFail($invoice);
         InvoiceMath::attach(collect([$record]), $company);

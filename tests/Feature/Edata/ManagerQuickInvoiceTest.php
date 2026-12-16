@@ -58,15 +58,46 @@ class ManagerQuickInvoiceTest extends EdataTestCase
             ->assertDontSee('data-month-invoices', false);
     }
 
-    public function test_after_saving_the_manager_goes_back_home_not_to_a_forbidden_page(): void
+    public function test_the_manager_sees_every_invoice_but_only_this_months_total(): void
+    {
+        $old = $this->invoice(9000, 1, ['issue_date' => '2026-10-15']);
+        $this->invoice(1500, 1, ['issue_date' => '2026-12-03']);
+        $manager = $this->manager();
+
+        $this->actingAs($manager)->get(route('edata.invoices.index'))->assertOk()
+            ->assertSee('data-month-only', false)
+            ->assertSee(Fmt::money(1500, $this->company), false)
+            // Every invoice is listed, the old one included.
+            ->assertSee(Fmt::money(9000, $this->company), false)
+            ->assertSee(route('edata.invoices.show', $old->id), false)
+            // The overall money figures stay hidden.
+            ->assertDontSee('إجمالي قيمة الفواتير')
+            ->assertDontSee('إجمالي المدفوعات')
+            ->assertDontSee('المبالغ المستحقة')
+            ->assertDontSee('إيراد هذا العام')
+            ->assertDontSee(route('edata.invoices.export'), false);
+
+        $this->get(route('edata.invoices.show', $old->id))->assertOk();
+        $this->get(route('edata.invoices.export'))->assertForbidden();
+        // The sidebar now links to the invoices.
+        $this->get(route('dashboard'))->assertSee(route('edata.invoices.index'), false);
+    }
+
+    public function test_whoever_has_the_finance_permission_keeps_all_totals(): void
+    {
+        $this->actingAs($this->staff(['manage invoice'], 'all'))->get(route('edata.invoices.index'))->assertOk()
+            ->assertSee('إجمالي قيمة الفواتير')
+            ->assertSee('المبالغ المستحقة')
+            ->assertDontSee('data-month-only', false);
+    }
+
+    public function test_after_saving_the_manager_opens_the_new_invoice(): void
     {
         $customer = $this->customer();
         $product = $this->product(500);
         $category = DB::table('product_service_categories')->insertGetId(['name' => 'Income', 'type' => 'income', 'chart_account_id' => 0, 'color' => '#000', 'created_by' => $this->company, 'created_at' => now(), 'updated_at' => now()]);
-        $manager = $this->manager();
 
-        $this->actingAs($manager)->get(route('edata.invoices.create'))->assertOk()
-            ->assertSee(route('dashboard'), false);
+        $this->actingAs($this->manager())->get(route('edata.invoices.create'))->assertOk();
 
         $this->post(route('edata.invoices.store'), [
             'customer_id' => $customer->id,
@@ -75,11 +106,10 @@ class ManagerQuickInvoiceTest extends EdataTestCase
             'category_id' => $category,
             'items' => [['product_id' => $product->id, 'quantity' => 2, 'price' => 500, 'discount' => 0, 'description' => 'x']],
             'payment_state' => 'pending',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('dashboard'))->assertSessionHas('success');
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
 
-        $this->assertSame(1, Invoice::where('customer_id', $customer->id)->count());
+        $invoice = Invoice::where('customer_id', $customer->id)->firstOrFail();
+        $this->get(route('edata.invoices.show', $invoice->id))->assertOk();
         $this->get(route('dashboard'))->assertSee(Fmt::money(1000, $this->company), false);
-        // Opening invoices still needs its own permission.
-        $this->get(route('edata.invoices.index'))->assertForbidden();
     }
 }

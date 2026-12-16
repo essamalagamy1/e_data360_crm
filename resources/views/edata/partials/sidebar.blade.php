@@ -88,11 +88,11 @@
             @if ($edOverdueTasks > 0)<b class="ed-nav__count" title="{{ __('مهام متأخرة') }}">{{ $edOverdueTasks }}</b>@endif
         </a>
 
-        @if ($edMe->can('manage invoice') || $edMe->can('manage product & service'))
+        @if (Access::seesInvoices($edMe) || $edMe->can('manage product & service'))
             <div class="ed-side__group">{{ __('المالية') }}</div>
-            @can('manage invoice')
+            @if (Access::seesInvoices($edMe))
                 <a class="ed-nav {{ $edActive('edata.invoices.*') }}" href="{{ route('edata.invoices.index') }}"><i class="ti ti-file-invoice"></i><span>{{ __('الفواتير') }}</span></a>
-            @endcan
+            @endif
             @can('manage product & service')
                 <a class="ed-nav {{ $edActive('edata.products.*') }}" href="{{ route('edata.products.index') }}"><i class="ti ti-package"></i><span>{{ __('المنتجات والخدمات') }}</span></a>
             @endcan

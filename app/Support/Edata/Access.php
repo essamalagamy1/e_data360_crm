@@ -41,6 +41,21 @@ class Access
             || (self::scope($user, 'projects') === self::ALL && ($user->can('manage project') || $user->can('view project')));
     }
 
+    /**
+     * Who may open the invoices list and invoices. Adding invoices (the manager role)
+     * is enough to see them; the money totals are a separate question, below.
+     */
+    public static function seesInvoices(User $user): bool
+    {
+        return $user->can('manage invoice') || $user->can('show invoice') || $user->can('create invoice');
+    }
+
+    /** Who sees the overall money figures: billed, collected, due, revenue. */
+    public static function seesInvoiceTotals(User $user): bool
+    {
+        return $user->can('manage invoice') || $user->can('view finance summary');
+    }
+
     public static function scope(User $user, string $module): string
     {
         if (self::isOwner($user)) {
